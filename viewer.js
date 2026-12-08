@@ -102,16 +102,41 @@
 
   function destinationPage(pdf, dest) {
     const explicit = typeof dest === "string" ? pdf.getDestination(dest) : Promise.resolve(dest);
-    return explicit.then(function (target) {
-      if (!target || !target.length) return 0;
-      const ref = target[0];
-      if (ref && typeof ref === "object") return pdf.getPageIndex(ref).then(function (index) {
-        return index + 1;
+    return explicit
+      .then(function (target) {
+        if (!target || !target.length) return 0;
+        const ref = target[0];
+        if (ref && typeof ref === "object") {
+          return pdf.getPageIndex(ref).then(function (index) {
+            return index + 1;
+          });
+        }
+        return Number.isInteger(ref) ? ref + 1 : 0;
+      })
+      .catch(function () {
+        return 0;
       });
-      return Number.isInteger(ref) ? ref + 1 : 0;
-    }).catch(function () {
-      return 0;
+  }
+
+  function appendExternalLink(layer, url, box) {
+    const padX = 4;
+    const padY = 3;
+    const link = document.createElement("a");
+    link.className = "viewer-link";
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = url;
+    link.setAttribute("aria-label", "Open " + url);
+    link.style.left = Math.max(0, box.left - padX) + "px";
+    link.style.top = Math.max(0, box.top - padY) + "px";
+    link.style.width = box.width + padX * 2 + "px";
+    link.style.height = Math.max(box.height, 14) + padY * 2 + "px";
+    // Keep trex.io open; browser opens the real URL in a new tab.
+    link.addEventListener("click", function (event) {
+      event.stopPropagation();
     });
+    layer.appendChild(link);
   }
 
   function addLinkLayer(pdf, page, holder, cssViewport, token) {
@@ -134,27 +159,24 @@
         layer.className = "viewer-links";
         items.forEach(function (item) {
           if (!item) return;
+          if (item.url) {
+            appendExternalLink(layer, item.url, item.box);
+            return;
+          }
           const link = document.createElement("a");
           link.className = "viewer-link";
+          link.href = "#page-" + item.page;
+          link.title = "Page " + item.page;
           link.style.left = item.box.left + "px";
           link.style.top = item.box.top + "px";
           link.style.width = item.box.width + "px";
           link.style.height = item.box.height + "px";
-          if (item.url) {
-            link.href = item.url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.title = item.url;
-          } else {
-            link.href = "#page-" + item.page;
-            link.title = "Page " + item.page;
-            link.addEventListener("click", function (event) {
-              event.preventDefault();
-              event.stopPropagation();
-              const target = pages.querySelector('.viewer-page[data-page="' + item.page + '"]');
-              if (target) target.scrollIntoView({ block: "start" });
-            });
-          }
+          link.addEventListener("click", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const target = pages.querySelector('.viewer-page[data-page="' + item.page + '"]');
+            if (target) target.scrollIntoView({ block: "start" });
+          });
           layer.appendChild(link);
         });
         if (layer.childNodes.length) holder.appendChild(layer);
@@ -167,7 +189,7 @@
       if (token !== session) return;
       const unscaled = page.getViewport({ scale: 1 });
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      const cssWidth = Math.max(holder.clientWidth, 280);
+      const cssWidth = Math.max(holder.clientWidth || 0, 280);
       const cssScale = cssWidth / unscaled.width;
       const cssViewport = page.getViewport({ scale: cssScale });
       const viewport = page.getViewport({ scale: cssScale * pixelRatio });
@@ -233,7 +255,7 @@
     loadPdfJs()
       .then(function (pdfjs) {
         if (token !== session) return null;
-        return pdfjs.getDocument({ url: fileUrl }).promise;
+        return pdfjs.getDocument({ url: fileUrl, withCredentials: false }).promise;
       })
       .then(function (pdf) {
         if (!pdf || token !== session) {
@@ -287,6 +309,7 @@
   }
 
   document.addEventListener("click", function (event) {
+    if (event.target.closest("a.viewer-link")) return;
     const link = event.target.closest("a[data-pdf]");
     if (link) {
       event.preventDefault();
@@ -305,6 +328,7 @@
   });
 
   pages.addEventListener("contextmenu", function (event) {
+    if (event.target.closest("a.viewer-link")) return;
     event.preventDefault();
   });
 

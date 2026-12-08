@@ -731,15 +731,16 @@ a {
   position: absolute;
   display: block;
   border: 0;
-  background: transparent;
+  background: rgba(37, 99, 235, 0.01);
   cursor: pointer;
+  z-index: 3;
 }
 
 .viewer-link:hover,
 .viewer-link:focus-visible {
   outline: none;
-  background: rgba(37, 99, 235, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.45);
+  background: rgba(37, 99, 235, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.55);
 }
 
 @media (max-width: 640px) {
